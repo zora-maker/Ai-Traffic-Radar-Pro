@@ -1,4 +1,4 @@
-name: Build Debug APK
+name: Build Android APK
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
 
 jobs:
   build:
+    name: Build Android APK
     runs-on: ubuntu-latest
     steps:
       - name: Ambil kode
@@ -18,14 +19,14 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Pasang Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Siapkan Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Izinkan gradlew dijalankan
         run: chmod +x gradlew
+
+      - name: Terima lisensi Android SDK
+        run: yes | sdkmanager --licenses > /dev/null || true
 
       - name: Build APK debug
         run: ./gradlew assembleDebug --stacktrace
