@@ -23,42 +23,66 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Find Android Project
+      - name: Extract Android Project
         shell: bash
         run: |
           echo "Checking repository..."
 
-          find . -name settings.gradle.kts -type f
-          find . -name gradlew -type f
+          mkdir -p "$RUNNER_TEMP/android-project"
+
+          # Cari ZIP proyek Android
+          ZIP_FILE=$(find . -maxdepth 3 -type f \
+            -iname '*AITrafficRadarPro*.zip' | head -n 1)
+
+          if [ -n "$ZIP_FILE" ]; then
+            echo "ZIP ditemukan: $ZIP_FILE"
+
+            unzip -o "$ZIP_FILE" \
+              -d "$RUNNER_TEMP/android-project"
+
+          else
+            echo "ZIP tidak ditemukan."
+            echo "Memeriksa apakah proyek sudah diekstrak..."
+
+            cp -a . "$RUNNER_TEMP/android-project/"
+          fi
+
+          echo "=== Project Files ==="
+          find "$RUNNER_TEMP/android-project" \
+            -name gradlew -o -name settings.gradle.kts
+
+      - name: Locate Android Project
+        shell: bash
+        run: |
+          ROOT="$RUNNER_TEMP/android-project"
 
           PROJECT_DIR=""
 
-          while IFS= read -r file; do
-            DIR=$(dirname "$file")
+          while IFS= read -r SETTINGS; do
+            DIR=$(dirname "$SETTINGS")
 
-            if [ -f "$DIR/settings.gradle.kts" ] && \
+            if [ -f "$DIR/gradlew" ] && \
                [ -f "$DIR/app/build.gradle.kts" ]; then
               PROJECT_DIR="$DIR"
               break
             fi
-          done < <(find . -name gradlew -type f)
+          done < <(find "$ROOT" -name settings.gradle.kts -type f)
 
           if [ -z "$PROJECT_DIR" ]; then
             echo "::error::Android project not found!"
+            find "$ROOT" -maxdepth 5 -type f | head -100
             exit 1
           fi
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          echo "Project found: $PROJECT_DIR"
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+          echo "Android project found:"
+          echo "$PROJECT_DIR"
 
       - name: Grant Gradle Permission
         run: chmod +x "$PROJECT_DIR/gradlew"
 
-      - name: Build Debug APK
+      - name: Build APK
         run: |
           cd "$PROJECT_DIR"
           ./gradlew assembleDebug --no-daemon
@@ -67,5 +91,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AI-Traffic-Radar-Pro-APK
-          path: "**/build/outputs/apk/debug/*.apk"
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
